@@ -39,8 +39,32 @@ steps:
       - |
         cd ${GOPATH}/src/github.com/kata-containers/src/runtime
         go mod download
+      - |
+        cd ${GOPATH}/src/github.com/kata-containers/tools/packaging/kernel
+        echo "" >> configs/fragments/x86_64/base.conf
+        echo "CONFIG_VIRTUALIZATION=y" >> configs/fragments/x86_64/base.conf
+        echo "CONFIG_KVM=y" >> configs/fragments/x86_64/base.conf
+        echo "CONFIG_KVM_AMD=y" >> configs/fragments/x86_64/base.conf
+        echo "CONFIG_KVM_INTEL=y" >> configs/fragments/x86_64/base.conf
+        echo "CONFIG_KVM_GENERIC_DIRTYLOG_READ_PROTECT=y" >> configs/fragments/x86_64/base.conf
+        echo "CONFIG_KVM_XFER_TO_GUEST_WORK=y" >> configs/fragments/x86_64/base.conf
+        echo "CONFIG_KVM_MMIO=y" >> configs/fragments/x86_64/base.conf
+        echo "$(( "$(cat kata_config_version)" + 1 ))" > kata_config_version
+        
+        # {{ if eq .ARCH "aarch64" }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+        ./build-kernel.sh setup -a aarch64 -f
+        # {{ else }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+        ./build-kernel.sh setup -a x86_64 -f
+        # {{ end }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
   - network: none
     build:
+      - |
+        cd ${GOPATH}/src/github.com/kata-containers/tools/packaging/kernel
+        # {{ if eq .ARCH "aarch64" }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+        ./build-kernel.sh build -a aarch64 -f
+        # {{ else }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+        ./build-kernel.sh build -a x86_64 -f
+        # {{ end }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
       - |
         cd ${GOPATH}/src/github.com/kata-containers
         PREFIX=/usr/local make -C src/runtime SKIP_GO_VERSION_CHECK=y containerd-shim-v2
@@ -54,10 +78,18 @@ steps:
         cp ./opt/kata/libexec/virtiofsd /rootfs/usr/local/libexec/
 
         cp ./opt/kata/share/kata-containers/kata-containers.img /rootfs/usr/local/share/kata-containers/kata-containers.img
-        cp ./opt/kata/share/kata-containers/vmlinux.container /rootfs/usr/local/share/kata-containers/vmlinux.container
       - |
         cd ${GOPATH}/src/github.com/kata-containers/src/runtime
         cp containerd-shim-kata-v2 /rootfs/usr/local/bin/containerd-shim-kata-v2
+      - |
+        cd ${GOPATH}/src/github.com/kata-containers/tools/packaging/kernel
+        export DESTDIR=/rootfs
+        export PREFIX=/usr/local
+        # {{ if eq .ARCH "aarch64" }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+        ./build-kernel.sh install -a aarch64 -f
+        # {{ else }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+        ./build-kernel.sh install -a x86_64 -f
+        # {{ end }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
       # The CLH handler config is generated from the release's own default
       # (only the /opt/kata -> /usr/local path rewrite), so upstream default
       # changes are picked up on every Kata bump.
